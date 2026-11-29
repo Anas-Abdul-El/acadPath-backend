@@ -8,6 +8,7 @@ import * as resourcesService from "../services/resources/index.js";
 import type {
   AcademicRecordsQuery,
   AdvisorChatBody,
+  AdvisorEmail,
   CourseParams,
   GenerateStudyPlanBody,
   PlanCourseParams,
@@ -194,11 +195,15 @@ export const advisorChat = async (
   });
   res.flushHeaders();
 
-  const send = (event: "delta" | "done" | "error", data: object) =>
+  const send = (event: "delta" | "tool" | "email_draft" | "done" | "error", data: object) =>
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
 
   try {
-    for await (const text of reply) send("delta", { text });
+    // "tool" lets the UI show what the advisor is looking up; clients may ignore it.
+    for await (const event of reply)
+      if (event.type === "text") send("delta", { text: event.text });
+      else if (event.type === "email_draft") send("email_draft", event.draft);
+      else send("tool", { name: event.name });
     send("done", {});
   } catch (error) {
     if (!abort.signal.aborted) {
@@ -207,4 +212,16 @@ export const advisorChat = async (
     }
   }
   res.end();
+};
+
+/** Sends an email the advisor drafted, after the student reviewed it and pressed Send. */
+export const sendAdvisorEmail = async (
+  req: Request<unknown, unknown, AdvisorEmail>,
+  res: Response,
+) => {
+  const authUser = res.locals.user;
+  if (!authUser) throw new AppErr("Missing or malformed access token", 401);
+
+  const data = await meService.sendAdvisorEmail(authUser.id, req.body);
+  res.status(201).send({ data });
 };

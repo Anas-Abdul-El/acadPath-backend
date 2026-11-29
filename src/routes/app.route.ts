@@ -9,6 +9,7 @@ import {
 import {
   academicRecordsQuerySchema,
   advisorChatSchema,
+  advisorEmailSchema,
   courseParamsSchema,
   generateStudyPlanSchema,
   planCourseParamsSchema,
@@ -18,7 +19,7 @@ import {
   updatePlanCourseSchema,
   whatIfSchema,
 } from "../schemas/app.schema.js";
-import { aiLimiter } from "../config/limiter.js";
+import { aiLimiter, emailLimiter } from "../config/limiter.js";
 import catchAsync from "../utils/catchAsync.js";
 import appController from "../controllers/index.js";
 
@@ -98,6 +99,15 @@ appRouter.post(
   aiLimiter,
   validateBody(advisorChatSchema),
   catchAsync(appController.advisorChat),
+);
+
+appRouter.post(
+  "/advisor/emails",
+  authenticate,
+  authorize("STUDENT"),
+  emailLimiter,
+  validateBody(advisorEmailSchema),
+  catchAsync(appController.sendAdvisorEmail),
 );
 
 courseRouter.get(
