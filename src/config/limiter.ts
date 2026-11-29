@@ -69,3 +69,17 @@ export const portalLimiter = rateLimit({
   message: { error: { message: "Too many requests, try again later" } },
   skip: () => process.env.NODE_ENV === "test",
 });
+
+// Advisor emails go out from AcadPath's address, so each student gets a few per day.
+// Kept in memory: a restart resets the count.
+export const emailLimiter = rateLimit({
+  windowMs: 24 * 60 * 60 * 1000, // 1 day
+  limit: 5,
+  keyGenerator: (req, res) => res.locals.user?.id ?? ipKeyGenerator(req.ip ?? ""),
+  // Only emails that actually went out count against the limit.
+  skipFailedRequests: true,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { error: { message: "You've sent the most emails allowed today. Try again tomorrow." } },
+  skip: () => process.env.NODE_ENV === "test",
+});
