@@ -156,32 +156,6 @@ export const advisorChatSchema = z.object({
     }),
 });
 
-/**
- * advisorEmailSchema validates an email the advisor drafts and the body of
- * POST /me/advisor/emails, which sends it once the student confirms.
- */
-export const advisorEmailSchema = z.object({
-  to: z
-    .array(z.email({ error: "Enter valid email addresses" }).trim().toLowerCase())
-    .min(1, { error: "Add at least one recipient" })
-    .max(3, { error: "Send to 3 people or fewer" })
-    .refine((to) => new Set(to).size === to.length, { error: "Remove duplicate recipients" }),
-  subject: z
-    .string()
-    .trim()
-    // No line breaks: they would let a subject inject extra headers.
-    .transform((subject) => subject.replace(/[\r\n]+/g, " "))
-    .pipe(z.string().min(1, { error: "Add a subject" }).max(200, { error: "Use 200 characters or fewer" })),
-  body: z
-    .string()
-    .trim()
-    .min(1, { error: "Write the email" })
-    .max(5000, { error: "Use 5000 characters or fewer" }),
-});
-
-/** AdvisorEmail is a validated email: { to, subject, body }. */
-export type AdvisorEmail = z.infer<typeof advisorEmailSchema>;
-
 /** AdvisorChatBody is the validated body: { messages }. */
 export type AdvisorChatBody = z.infer<typeof advisorChatSchema>;
 

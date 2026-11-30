@@ -8,7 +8,6 @@ import * as resourcesService from "../services/resources/index.js";
 import type {
   AcademicRecordsQuery,
   AdvisorChatBody,
-  AdvisorEmail,
   CourseParams,
   GenerateStudyPlanBody,
   PlanCourseParams,
@@ -211,16 +210,4 @@ export const advisorChat = async (
     }
   }
   res.end();
-};
-
-/** Sends an email the advisor drafted, after the student reviewed it and pressed Send. */
-export const sendAdvisorEmail = async (
-  req: Request<unknown, unknown, AdvisorEmail>,
-  res: Response,
-) => {
-  const authUser = res.locals.user;
-  if (!authUser) throw new AppErr("Missing or malformed access token", 401);
-
-  const data = await meService.sendAdvisorEmail(authUser.id, req.body);
-  res.status(201).send({ data });
 };
