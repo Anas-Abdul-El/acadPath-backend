@@ -9,6 +9,7 @@ const publicUserSelect = {
   name: true,
   email: true,
   role: true,
+  emailVerified: true,
 } as const;
 
 export const getUserByEmail = async (email: string) => {
@@ -82,5 +83,44 @@ export const getUserById = async (id: string): Promise<PublicUser | null> => {
   return prisma.user.findUnique({
     where: { id },
     select: publicUserSelect,
+  });
+};
+
+// Saves the user's verification token, replacing any older one (and its link).
+export const upsertVerificationToken = async (
+  userId: User["id"],
+  tokenHash: string,
+  expiresAt: Date,
+) => {
+  const sentAt = new Date();
+  await prisma.emailVerificationToken.upsert({
+    where: { userId },
+    create: { userId, tokenHash, expiresAt, sentAt },
+    update: { tokenHash, expiresAt, sentAt },
+  });
+};
+
+export const getVerificationTokenByUserId = async (userId: User["id"]) => {
+  return prisma.emailVerificationToken.findUnique({ where: { userId } });
+};
+
+export const getVerificationTokenByHash = async (tokenHash: string) => {
+  return prisma.emailVerificationToken.findUnique({ where: { tokenHash } });
+};
+
+// Marks the email verified and uses up the token, together: either both happen or neither.
+// The delete is matched on the hash too, so if the user requested a new link meanwhile,
+// that newer token is left alone and nothing changes.
+export const markEmailVerified = async (
+  userId: User["id"],
+  tokenHash: string,
+): Promise<boolean> => {
+  return prisma.$transaction(async (tx) => {
+    const { count } = await tx.emailVerificationToken.deleteMany({
+      where: { userId, tokenHash },
+    });
+    if (count === 0) return false;
+    await tx.user.update({ where: { id: userId }, data: { emailVerified: true } });
+    return true;
   });
 };

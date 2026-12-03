@@ -14,6 +14,7 @@ export interface UserDto {
   name: string;
   email: string;
   role: UserRole;
+  emailVerified: boolean;
 }
 
 export interface UniversityDto {

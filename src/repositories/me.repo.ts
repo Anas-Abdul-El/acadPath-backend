@@ -17,6 +17,7 @@ export const getUserWithProfile = async (id: string) => {
       name: true,
       email: true,
       role: true,
+      emailVerified: true,
       studentProfile: {
         select: {
           yearOfStudy: true,
