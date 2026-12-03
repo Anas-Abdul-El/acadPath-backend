@@ -29,6 +29,17 @@ services:
         generateValue: true
       - key: REFRESH_TOKEN_SECRET
         generateValue: true
+      # Outgoing email for verification links (required: the server won't start without them).
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASS
+        sync: false
+      - key: MAIL_FROM
+        sync: false
       - key: OPENROUTER_KEY
         sync: false
       - key: GEMINI_API_KEY
