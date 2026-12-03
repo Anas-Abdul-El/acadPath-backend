@@ -131,14 +131,30 @@ model User {
   passwordHash String
   role         UserRole @default(STUDENT)
   isDeleted    Boolean @default(false)
+  // Set when the student opens the link in their verification email.
+  emailVerified Boolean @default(false)
 
   sessions        Session[]
+  emailVerificationToken EmailVerificationToken?
   studentProfile  StudentProfile?
   editedCourses   Course[]               @relation("CourseEditor")
   uploadedSources CourseMaterialSource[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+}
+
+// The link sent to verify a user's email. One per user: sending a new email replaces
+// the old token. Only a SHA-256 hash of the token is stored, so a database leak can't
+// be used to verify someone else's address.
+model EmailVerificationToken {
+  userId    String   @id
+  tokenHash String   @unique
+  expiresAt DateTime
+  // When the email was last sent, to stop resends from spamming the inbox.
+  sentAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Session {
