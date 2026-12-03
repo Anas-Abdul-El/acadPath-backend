@@ -57,3 +57,16 @@ export const refreshTokenSchema = z.object({
 
 /** RefreshTokenInput is the validated refresh cookie: { refreshToken }. */
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
+
+/**
+ * verifyEmailSchema validates the body of POST /auth/verify-email: the token from the
+ * link in the verification email (32 random bytes, base64url, so 43 characters).
+ */
+export const verifyEmailSchema = z.object({
+  token: z
+    .string({ error: "Token is required" })
+    .regex(/^[A-Za-z0-9_-]{43}$/, { error: "Invalid verification token" }),
+});
+
+/** VerifyEmailInput is the validated verify-email body: { token }. */
+export type VerifyEmailInput = z.infer<typeof verifyEmailSchema>;

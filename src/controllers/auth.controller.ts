@@ -3,13 +3,16 @@ import type {
   LoginInput,
   RefreshTokenInput,
   SigninInput,
+  VerifyEmailInput,
 } from "../schemas/auth.schema.js";
+import AppErr from "../libs/appErr.js";
 import * as authService from "../services/auth/index.js";
 import { authConfig } from "../config/auth.js";
 import type {
   LoginOutput,
   RefreshOutput,
   SigninOutput,
+  VerifyEmailOutput,
 } from "../types/auth.dto.js";
 
 const refreshCookieOptions: CookieOptions = {
@@ -83,5 +86,21 @@ export const logout = async (req: Request, res: Response) => {
   if (typeof refreshToken === "string") await authService.logout(refreshToken);
 
   res.clearCookie(authConfig.refreshCookieName, refreshCookieOptions);
+  res.sendStatus(204);
+};
+
+export const verifyEmail = async (
+  req: Request<{}, {}, VerifyEmailInput, {}>,
+  res: Response<VerifyEmailOutput>,
+) => {
+  await authService.verifyEmail(req.body.token);
+  res.send({ data: { emailVerified: true } });
+};
+
+export const resendVerificationEmail = async (req: Request, res: Response) => {
+  const authUser = res.locals.user;
+  if (!authUser) throw new AppErr("Missing or malformed access token", 401);
+
+  await authService.resendVerificationEmail(authUser.id);
   res.sendStatus(204);
 };
