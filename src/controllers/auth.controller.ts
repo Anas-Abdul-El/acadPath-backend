@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction, CookieOptions } from "express";
 import type {
+  ChangePasswordInput,
+  DeleteAccountInput,
   LoginInput,
   RefreshTokenInput,
   SigninInput,
@@ -102,5 +104,38 @@ export const resendVerificationEmail = async (req: Request, res: Response) => {
   if (!authUser) throw new AppErr("Missing or malformed access token", 401);
 
   await authService.resendVerificationEmail(authUser.id);
+  res.sendStatus(204);
+};
+
+export const changePassword = async (
+  req: Request<{}, {}, ChangePasswordInput, {}>,
+  res: Response<RefreshOutput>,
+) => {
+  const authUser = res.locals.user;
+  if (!authUser) throw new AppErr("Missing or malformed access token", 401);
+
+  const { accessToken, refreshToken } = await authService.changePassword(
+    authUser.id,
+    req.body,
+  );
+
+  // The old sessions are gone, so this device gets a new refresh cookie too.
+  res.cookie(authConfig.refreshCookieName, refreshToken, {
+    ...refreshCookieOptions,
+    maxAge: authConfig.refreshTokenTtlMs,
+  });
+  res.send({ data: { accessToken } });
+};
+
+export const deleteAccount = async (
+  req: Request<{}, {}, DeleteAccountInput, {}>,
+  res: Response,
+) => {
+  const authUser = res.locals.user;
+  if (!authUser) throw new AppErr("Missing or malformed access token", 401);
+
+  await authService.deleteAccount(authUser.id, req.body);
+
+  res.clearCookie(authConfig.refreshCookieName, refreshCookieOptions);
   res.sendStatus(204);
 };

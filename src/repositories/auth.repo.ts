@@ -12,11 +12,38 @@ const publicUserSelect = {
   emailVerified: true,
 } as const;
 
+// Includes deleted accounts, so sign-up still sees the email as taken; login checks isDeleted.
 export const getUserByEmail = async (email: string) => {
   return prisma.user.findFirst({
     where: { email: { equals: email, mode: "insensitive" } },
-    select: { ...publicUserSelect, passwordHash: true },
+    select: { ...publicUserSelect, passwordHash: true, isDeleted: true },
   });
+};
+
+export const getPasswordHash = async (id: User["id"]) => {
+  const user = await prisma.user.findUnique({
+    where: { id, isDeleted: false },
+    select: { passwordHash: true },
+  });
+  return user?.passwordHash ?? null;
+};
+
+// Saves the new password and ends every session, so a stolen session stops working.
+export const updatePassword = async (id: User["id"], passwordHash: string) => {
+  await prisma.$transaction([
+    prisma.user.update({ where: { id }, data: { passwordHash } }),
+    prisma.session.deleteMany({ where: { userId: id } }),
+  ]);
+};
+
+// Soft delete: the row stays (admins' records and course edits keep pointing at it),
+// but the account can't sign in, refresh or load /me again.
+export const softDeleteUser = async (id: User["id"]) => {
+  await prisma.$transaction([
+    prisma.user.update({ where: { id }, data: { isDeleted: true } }),
+    prisma.session.deleteMany({ where: { userId: id } }),
+    prisma.emailVerificationToken.deleteMany({ where: { userId: id } }),
+  ]);
 };
 
 export const createAccount = async (
@@ -81,7 +108,7 @@ export const updateToken = async (
 
 export const getUserById = async (id: string): Promise<PublicUser | null> => {
   return prisma.user.findUnique({
-    where: { id },
+    where: { id, isDeleted: false },
     select: publicUserSelect,
   });
 };

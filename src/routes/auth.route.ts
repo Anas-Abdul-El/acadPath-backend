@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   authenticate,
+  authorize,
   validateBody,
   validateCookie,
 } from "../middlewares/index.js";
@@ -44,6 +45,24 @@ authRouter.post(
   "/verify-email/resend",
   authenticate,
   catchAsync(authController.resendVerificationEmail),
+);
+
+// Under /auth so failed attempts count toward authLimiter (slows down guessing the
+// current password) and the refresh cookie can be replaced or cleared.
+authRouter.post(
+  "/password",
+  authenticate,
+  validateBody(authSchema.changePasswordSchema),
+  catchAsync(authController.changePassword),
+);
+
+// Only students can delete their own account; admins are managed by script.
+authRouter.delete(
+  "/account",
+  authenticate,
+  authorize("STUDENT"),
+  validateBody(authSchema.deleteAccountSchema),
+  catchAsync(authController.deleteAccount),
 );
 
 export default authRouter;
