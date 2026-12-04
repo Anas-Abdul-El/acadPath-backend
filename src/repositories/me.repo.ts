@@ -10,8 +10,9 @@ import { prisma } from "../libs/prisma.js";
 import type { MajorData, UpdateProfileBody } from "../schemas/me.schema.js";
 
 export const getUserWithProfile = async (id: string) => {
+  // A deleted account is treated as gone: /me answers 401 and the app signs out.
   return prisma.user.findUnique({
-    where: { id },
+    where: { id, isDeleted: false },
     select: {
       id: true,
       name: true,
@@ -147,15 +148,22 @@ export const saveUniversitySelection = async (
   });
 };
 
+// The name lives on User and the year of study on StudentProfile; both are saved
+// together, so a failure can't leave half of the change applied.
 export const updateProfile = async (
   userId: string,
-  data: UpdateProfileBody,
+  { name, yearOfStudy }: UpdateProfileBody,
 ) => {
-  return prisma.studentProfile.upsert({
-    where: { userId },
-    create: { userId, ...data },
-    update: data,
-    select: { id: true },
+  await prisma.$transaction(async (tx) => {
+    if (name !== undefined)
+      await tx.user.update({ where: { id: userId }, data: { name } });
+    if (yearOfStudy !== undefined)
+      await tx.studentProfile.upsert({
+        where: { userId },
+        create: { userId, yearOfStudy },
+        update: { yearOfStudy },
+        select: { id: true },
+      });
   });
 };
 

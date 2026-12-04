@@ -136,6 +136,12 @@ export type SelectUniversityBody = z.infer<typeof selectUniversitySchema>;
  */
 export const updateProfileSchema = z
   .strictObject({
+    name: z
+      .string({ error: "Name must be text" })
+      .trim()
+      .min(1, { error: "Name is required" })
+      .max(100, { error: "Name must be at most 100 characters" })
+      .exactOptional(),
     yearOfStudy: z
       .enum(YearOfStudy, { error: "Select a valid year of study" })
       .exactOptional(),
@@ -144,7 +150,7 @@ export const updateProfileSchema = z
     error: "Send at least one field to update",
   });
 
-/** UpdateProfileBody is the validated body: { yearOfStudy? }. */
+/** UpdateProfileBody is the validated body: { name?, yearOfStudy? }. */
 export type UpdateProfileBody = z.infer<typeof updateProfileSchema>;
 
 /** yearOfStudySchema validates the PUT /me/year-of-study request body. */
