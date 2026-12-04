@@ -34,16 +34,17 @@ authRouter.post(
 
 authRouter.post("/logout", catchAsync(authController.logout));
 
-// Public: the link in the email may be opened on a device where the student isn't signed in.
+// Public: opening the link is what creates the account (and signs the student in).
 authRouter.post(
   "/verify-email",
   validateBody(authSchema.verifyEmailSchema),
   catchAsync(authController.verifyEmail),
 );
 
+// Public too: the student has no account (and no session) until the email is verified.
 authRouter.post(
   "/verify-email/resend",
-  authenticate,
+  validateBody(authSchema.resendVerificationSchema),
   catchAsync(authController.resendVerificationEmail),
 );
 

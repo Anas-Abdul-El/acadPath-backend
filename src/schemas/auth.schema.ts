@@ -98,3 +98,9 @@ export const deleteAccountSchema = z.object({ password: currentPassword });
 
 /** DeleteAccountInput is the validated body: { password }. */
 export type DeleteAccountInput = z.infer<typeof deleteAccountSchema>;
+
+/** resendVerificationSchema validates POST /auth/verify-email/resend: the sign-up's email. */
+export const resendVerificationSchema = z.object({ email });
+
+/** ResendVerificationInput is the validated body: { email }. */
+export type ResendVerificationInput = z.infer<typeof resendVerificationSchema>;

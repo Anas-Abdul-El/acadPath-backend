@@ -1,7 +1,6 @@
 import { authConfig } from "../config/auth.js";
 import { UserRole, type User } from "../generated/prisma/client.js";
 import { prisma } from "../libs/prisma.js";
-import type { SigninInput } from "../schemas/auth.schema.js";
 import type { PublicUser } from "../types/auth.dto.js";
 
 const publicUserSelect = {
@@ -42,22 +41,7 @@ export const softDeleteUser = async (id: User["id"]) => {
   await prisma.$transaction([
     prisma.user.update({ where: { id }, data: { isDeleted: true } }),
     prisma.session.deleteMany({ where: { userId: id } }),
-    prisma.emailVerificationToken.deleteMany({ where: { userId: id } }),
   ]);
-};
-
-export const createAccount = async (
-  account: SigninInput,
-): Promise<PublicUser> => {
-  return prisma.user.create({
-    data: {
-      email: account.email,
-      passwordHash: account.password,
-      role: UserRole.STUDENT,
-      name: account.name,
-    },
-    select: publicUserSelect,
-  });
 };
 
 export const createSession = async (
@@ -113,41 +97,81 @@ export const getUserById = async (id: string): Promise<PublicUser | null> => {
   });
 };
 
-// Saves the user's verification token, replacing any older one (and its link).
-export const upsertVerificationToken = async (
-  userId: User["id"],
-  tokenHash: string,
-  expiresAt: Date,
-) => {
+// ── Pending registrations (sign-ups waiting for email verification) ──────────
+
+export interface PendingRegistrationInput {
+  email: string;
+  name: string;
+  passwordHash: string;
+  tokenHash: string;
+  expiresAt: Date;
+}
+
+export const getPendingRegistrationByEmail = async (email: string) => {
+  return prisma.pendingRegistration.findUnique({ where: { email } });
+};
+
+export const getPendingRegistrationByTokenHash = async (tokenHash: string) => {
+  return prisma.pendingRegistration.findUnique({ where: { tokenHash } });
+};
+
+// Saves the sign-up, replacing an earlier one for the same email (and its link).
+export const upsertPendingRegistration = async (data: PendingRegistrationInput) => {
   const sentAt = new Date();
-  await prisma.emailVerificationToken.upsert({
-    where: { userId },
-    create: { userId, tokenHash, expiresAt, sentAt },
-    update: { tokenHash, expiresAt, sentAt },
+  await prisma.pendingRegistration.upsert({
+    where: { email: data.email },
+    create: { ...data, sentAt },
+    update: { ...data, sentAt },
   });
 };
 
-export const getVerificationTokenByUserId = async (userId: User["id"]) => {
-  return prisma.emailVerificationToken.findUnique({ where: { userId } });
-};
-
-export const getVerificationTokenByHash = async (tokenHash: string) => {
-  return prisma.emailVerificationToken.findUnique({ where: { tokenHash } });
-};
-
-// Marks the email verified and uses up the token, together: either both happen or neither.
-// The delete is matched on the hash too, so if the user requested a new link meanwhile,
-// that newer token is left alone and nothing changes.
-export const markEmailVerified = async (
-  userId: User["id"],
+// Gives an existing sign-up a new link (the old one stops working).
+export const updatePendingToken = async (
+  id: string,
   tokenHash: string,
-): Promise<boolean> => {
+  expiresAt: Date,
+) => {
+  await prisma.pendingRegistration.update({
+    where: { id },
+    data: { tokenHash, expiresAt, sentAt: new Date() },
+  });
+};
+
+// Expired sign-ups are never finished; clearing them keeps the table small.
+export const deleteExpiredPendingRegistrations = async () => {
+  await prisma.pendingRegistration.deleteMany({
+    where: { expiresAt: { lt: new Date() } },
+  });
+};
+
+/**
+ * Turns a verified sign-up into an account, in one transaction: the pending row is
+ * deleted (matched on its token, so a link can only be used once, even by two clicks
+ * at the same moment) and the user is created already verified.
+ * Returns null when the link was already used.
+ */
+export const completeRegistration = async (
+  pendingId: string,
+  tokenHash: string,
+): Promise<PublicUser | null> => {
   return prisma.$transaction(async (tx) => {
-    const { count } = await tx.emailVerificationToken.deleteMany({
-      where: { userId, tokenHash },
+    const pending = await tx.pendingRegistration.findUnique({ where: { id: pendingId } });
+    if (!pending || pending.tokenHash !== tokenHash) return null;
+
+    const { count } = await tx.pendingRegistration.deleteMany({
+      where: { id: pendingId, tokenHash },
     });
-    if (count === 0) return false;
-    await tx.user.update({ where: { id: userId }, data: { emailVerified: true } });
-    return true;
+    if (count === 0) return null;
+
+    return tx.user.create({
+      data: {
+        email: pending.email,
+        name: pending.name,
+        passwordHash: pending.passwordHash,
+        role: UserRole.STUDENT,
+        emailVerified: true,
+      },
+      select: publicUserSelect,
+    });
   });
 };

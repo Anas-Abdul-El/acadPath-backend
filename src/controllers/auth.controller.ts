@@ -4,6 +4,7 @@ import type {
   DeleteAccountInput,
   LoginInput,
   RefreshTokenInput,
+  ResendVerificationInput,
   SigninInput,
   VerifyEmailInput,
 } from "../schemas/auth.schema.js";
@@ -13,7 +14,7 @@ import { authConfig } from "../config/auth.js";
 import type {
   LoginOutput,
   RefreshOutput,
-  SigninOutput,
+  SignupPendingOutput,
   VerifyEmailOutput,
 } from "../types/auth.dto.js";
 
@@ -26,24 +27,12 @@ const refreshCookieOptions: CookieOptions = {
 
 export const signIn = async (
   req: Request<{}, {}, SigninInput, {}>,
-  res: Response<SigninOutput>,
-  next: NextFunction,
+  res: Response<SignupPendingOutput>,
 ) => {
-  const { user, accessToken, refreshToken } = await authService.signIn(
-    req.body,
-  );
+  const { email } = await authService.signIn(req.body);
 
-  res.cookie(authConfig.refreshCookieName, refreshToken, {
-    ...refreshCookieOptions,
-    maxAge: authConfig.refreshTokenTtlMs,
-  });
-
-  res.status(201).send({
-    data: {
-      user,
-      accessToken,
-    },
-  });
+  // 202 Accepted: the sign-up is saved, but the account only exists once the email is verified.
+  res.status(202).send({ data: { email } });
 };
 
 export const login = async (
@@ -95,15 +84,22 @@ export const verifyEmail = async (
   req: Request<{}, {}, VerifyEmailInput, {}>,
   res: Response<VerifyEmailOutput>,
 ) => {
-  await authService.verifyEmail(req.body.token);
-  res.send({ data: { emailVerified: true } });
+  const { user, accessToken, refreshToken } = await authService.verifyEmail(
+    req.body.token,
+  );
+
+  res.cookie(authConfig.refreshCookieName, refreshToken, {
+    ...refreshCookieOptions,
+    maxAge: authConfig.refreshTokenTtlMs,
+  });
+  res.status(201).send({ data: { user, accessToken } });
 };
 
-export const resendVerificationEmail = async (req: Request, res: Response) => {
-  const authUser = res.locals.user;
-  if (!authUser) throw new AppErr("Missing or malformed access token", 401);
-
-  await authService.resendVerificationEmail(authUser.id);
+export const resendVerificationEmail = async (
+  req: Request<{}, {}, ResendVerificationInput, {}>,
+  res: Response,
+) => {
+  await authService.resendVerificationEmail(req.body.email);
   res.sendStatus(204);
 };
 

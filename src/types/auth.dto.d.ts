@@ -18,8 +18,12 @@ export interface RefreshOutput {
   };
 }
 
-export interface VerifyEmailOutput {
+/** Sign-up answer: nothing is created yet, the link was emailed to `email`. */
+export interface SignupPendingOutput {
   data: {
-    emailVerified: true;
+    email: string;
   };
 }
+
+/** Verifying the email creates the account and signs the student in, like login. */
+export type VerifyEmailOutput = SigninOutput;
