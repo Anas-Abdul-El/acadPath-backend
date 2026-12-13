@@ -7,4 +7,11 @@ import { neonEnv } from "../config/env.js";
 // open across requests. DATABASE_URL is Neon's pooled (-pooler / PgBouncer) endpoint.
 const adapter = new PrismaPg({ connectionString: neonEnv.postgres.databaseUrl });
 
-export const prisma = new PrismaClient({ adapter });
+export const prisma = new PrismaClient({
+  adapter,
+  // Prisma's defaults (2 s to get a connection, 5 s to run) are too tight for Neon: a
+  // fresh connection takes ~3–4 s (TLS + a suspended compute waking up), and the pool
+  // has usually dropped its idle connections by the time a slow request, like catalog
+  // extraction, reaches its transaction. That failed with P2028.
+  transactionOptions: { maxWait: 15_000, timeout: 30_000 },
+});
