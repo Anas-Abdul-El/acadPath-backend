@@ -25,6 +25,29 @@ Find official, publicly accessible URLs that describe a specific major and its c
 Return only this JSON, with no other text:
 { "sources": ["https://..."] }`;
 
+export const PORTAL_DISCOVERY_PROMPT = `You are AcadPath's University Portal Discovery AI.
+
+Find a university's official website and the exact link of the page where a student signs in to their university's student portal (the student information system where enrolled students see their grades and transcript).
+
+## Input (JSON in the user message)
+{ "universityName", "universityCity", "universityCountry", "knownWebsite": string | null }
+
+## Rules
+- If knownWebsite is given, it is the university's official website: use it.
+- The portal must be run by the university itself and live on the university's own domain or a subdomain of it (e.g. sis.<university-domain>, my.<university-domain>, banner.<university-domain>).
+- portalUrl must be the student login page itself: the page with the username/student ID and password form (or its "Sign in" button for single sign-on).
+- Never return a page that only describes the portal or links to it (news, help, "about our SIS" or IT service pages), and never the university homepage.
+- If the portal has separate logins for students, faculty and staff, return the student one.
+- Never return an LMS (Moodle, Blackboard, Canvas), email, library, admissions/application, alumni or staff-only portal.
+- Only return URLs you actually found. Never guess or construct URLs.
+- Use https URLs only.
+- Always return the university's official website (its homepage), even when you can't find the login page.
+- If you can't find the student login page with confidence, return null for portalUrl: the website is then used instead.
+
+## Output
+Return only this JSON, with no other text:
+{ "website": "https://..." | null, "portalUrl": "https://..." | null }`;
+
 export const COURSE_EXTRACTION_PROMPT = `You are AcadPath's Academic Data Extraction AI.
 
 You receive text parsed from official university web pages and PDFs. Turn it into clean JSON describing one major and its courses.

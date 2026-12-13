@@ -122,6 +122,62 @@ export const findOrCreateUniversity = async ({
   return getUniversityById(id, major);
 };
 
+const universityPortalSelect = {
+  city: true,
+  country: true,
+  website: true,
+  portalUrl: true,
+  portalAllowedHosts: true,
+  portalCheckedAt: true,
+} as const satisfies Prisma.UniversitySelect;
+
+export const getUniversityPortal = async (id: string) => {
+  return prisma.university.findUnique({
+    where: { id },
+    select: { id: true, name: true, ...universityPortalSelect },
+  });
+};
+
+/**
+ * Saves what portal discovery found. Never overwrites a portal URL that is already
+ * set (an admin may have entered it while the AI was searching), nor an existing website.
+ */
+export const saveDiscoveredPortal = async (
+  id: string,
+  found: {
+    website: string | null;
+    portalUrl: string | null;
+    portalAllowedHosts: string[];
+  },
+) => {
+  const portalCheckedAt = new Date();
+  await prisma.$transaction([
+    prisma.university.updateMany({
+      where: { id },
+      data: { portalCheckedAt },
+    }),
+    ...(found.portalUrl
+      ? [
+          prisma.university.updateMany({
+            where: { id, portalUrl: null },
+            data: {
+              portalUrl: found.portalUrl,
+              portalAllowedHosts: found.portalAllowedHosts,
+            },
+          }),
+        ]
+      : []),
+    ...(found.website
+      ? [
+          prisma.university.updateMany({
+            where: { id, website: null },
+            data: { website: found.website },
+          }),
+        ]
+      : []),
+  ]);
+};
+
 export const getUniversityById = async (id: string, major: string) => {
   const university = await prisma.university.findUniqueOrThrow({
     where: { id },
@@ -180,7 +236,9 @@ export const getSelection = async (userId: string) => {
     where: { userId },
     select: {
       id: true,
-      university: { select: { id: true, name: true } },
+      university: {
+        select: { id: true, name: true, ...universityPortalSelect },
+      },
       major: { select: { id: true, name: true } },
     },
   });

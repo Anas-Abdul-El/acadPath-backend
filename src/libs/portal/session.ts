@@ -26,7 +26,7 @@ import type { PortalInput } from "./input.js";
  * One headless Chromium process is shared; each student gets their own browser
  * *context* (separate cookies, storage and pages), so students never see each
  * other's portal. A session:
- *   1. opens the university portal's login page,
+ *   1. opens the student's university portal login page (University.portalUrl),
  *   2. streams JPEG frames of the page to the student's WebSocket (Chrome's screencast),
  *   3. replays the student's clicks and key presses,
  *   4. runs the transcript detector on every navigation and every 1.5 s,
@@ -66,8 +66,17 @@ type ViewerMessage =
   | ({ type: "status" } & PortalStatus)
   | { type: "stopped"; reason: string };
 
+/** Which portal a session opens, from the student's university. */
+export interface PortalTarget {
+  startUrl: string;
+  /** Domains the browser may navigate to (subdomains included). */
+  allowedHosts: string[];
+}
+
 interface Session {
   userId: string;
+  startUrl: string;
+  allowedHosts: string[];
   context: BrowserContext;
   page: Page;
   cdp: CDPSession | null;
@@ -132,7 +141,7 @@ const toStatus = (session: Session): PortalStatus => {
     title: detection?.title ?? null,
     // Signed in = on the portal and no password field on screen.
     loggedIn: Boolean(
-      url && detection && !detection.loginForm && isOnPortal(url) && !/\/login/i.test(url),
+      url && detection && !detection.loginForm && isOnPortal(session, url) && !/\/login/i.test(url),
     ),
     onTranscript: detection?.onTranscript ?? false,
     score: detection?.score ?? 0,
@@ -149,9 +158,9 @@ const toStatus = (session: Session): PortalStatus => {
   };
 };
 
-const isOnPortal = (url: string) => {
+const isOnPortal = (session: Session, url: string) => {
   try {
-    return isAllowedPortalHost(new URL(url).hostname);
+    return isAllowedPortalHost(new URL(url).hostname, session.allowedHosts);
   } catch {
     return false;
   }
@@ -321,7 +330,7 @@ const runDetection = async (session: Session) => {
 
 // ── Lifecycle ────────────────────────────────────────────────────────────────
 
-const launchSession = async (userId: string): Promise<Session> => {
+const launchSession = async (userId: string, target: PortalTarget): Promise<Session> => {
   const browser = await getBrowser();
   const context = await browser.newContext({
     viewport: portalConfig.defaultViewport,
@@ -330,11 +339,13 @@ const launchSession = async (userId: string): Promise<Session> => {
   });
 
   try {
-    await guardContext(context);
+    await guardContext(context, target.allowedHosts);
     const page = await context.newPage();
 
     const session: Session = {
       userId,
+      startUrl: target.startUrl,
+      allowedHosts: target.allowedHosts,
       context,
       page,
       cdp: null,
@@ -374,7 +385,7 @@ const launchSession = async (userId: string): Promise<Session> => {
     await attachPage(session, page);
     // A slow portal shouldn't fail the start: the student can press reload.
     await page
-      .goto(portalConfig.startUrl, { waitUntil: "domcontentloaded", timeout: 30_000 })
+      .goto(target.startUrl, { waitUntil: "domcontentloaded", timeout: 30_000 })
       .catch((err: unknown) => logger.warn("Portal start page failed to load", { err }));
     return session;
   } catch (err) {
@@ -384,16 +395,23 @@ const launchSession = async (userId: string): Promise<Session> => {
   }
 };
 
-/** Starts the student's portal browser, or returns the one already running. */
-export const startPortalSession = async (userId: string): Promise<PortalStatus> => {
+/** Starts the student's portal browser on `target`, or returns the one already running. */
+export const startPortalSession = async (
+  userId: string,
+  target: PortalTarget,
+): Promise<PortalStatus> => {
   const existing = sessions.get(userId);
-  if (existing) return toStatus(existing);
+  if (existing) {
+    // Same portal: reuse it. The student switched university: start over on the new one.
+    if (existing.startUrl === target.startUrl) return toStatus(existing);
+    await stopPortalSession(userId, "Switched to another university's portal");
+  }
 
   let pending = starting.get(userId);
   if (!pending) {
     if (sessions.size + starting.size >= portalConfig.maxSessions)
       throw new AppErr("All remote browsers are busy. Try again in a few minutes.", 503);
-    pending = launchSession(userId).finally(() => starting.delete(userId));
+    pending = launchSession(userId, target).finally(() => starting.delete(userId));
     starting.set(userId, pending);
   }
 

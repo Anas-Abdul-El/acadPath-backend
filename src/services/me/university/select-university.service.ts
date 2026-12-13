@@ -8,6 +8,7 @@ import {
   saveMajorData,
 } from "./catalog-extraction.js";
 import { toUniversityData, type UniversityInfo } from "./catalog-status.js";
+import { ensureUniversityPortal } from "./portal-discovery.js";
 
 const collapseWhitespace = (value: string): string =>
   value.trim().replace(/\s+/g, " ");
@@ -77,6 +78,10 @@ export const selectUniversity = async (
   const found = await findUniversity(body);
   const university =
     found.university ?? (await findOrCreateUniversity(body));
+
+  // Find the student-portal login page in the background, so it's usually ready by the
+  // time the student reaches the transcript step. Opening the portal waits for it anyway.
+  void ensureUniversityPortal(university.id);
 
   if (found.major) {
     const replaced = await saveUniversitySelection(

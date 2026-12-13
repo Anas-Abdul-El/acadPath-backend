@@ -1,7 +1,6 @@
 import { lookup } from "node:dns/promises";
 import { BlockList, isIP } from "node:net";
 import type { BrowserContext } from "playwright";
-import { portalConfig } from "../../config/portal.js";
 
 /**
  * The remote browser runs on our server, and the student drives it. Without limits a
@@ -9,7 +8,7 @@ import { portalConfig } from "../../config/portal.js";
  * at 169.254.169.254…) and read the result on screen: that's SSRF.
  *
  * So every request the browser makes goes through guardContext():
- *   - page navigations (any frame) may only go to the allowed portal domains
+ *   - page navigations (any frame) may only go to the university's portal domains
  *   - no request at all may reach a private, loopback or link-local address,
  *     checked after DNS resolution so "evil.example → 127.0.0.1" is blocked too
  *   - only http(s)
@@ -50,9 +49,9 @@ export const isPrivateAddress = (address: string): boolean => {
 };
 
 /** Is the hostname one of the portal domains (or a subdomain of one)? */
-export const isAllowedPortalHost = (hostname: string): boolean => {
+export const isAllowedPortalHost = (hostname: string, allowedHosts: readonly string[]): boolean => {
   const host = hostname.toLowerCase().replace(/\.$/, "");
-  return portalConfig.allowedHosts.some(
+  return allowedHosts.some(
     (allowed) => host === allowed || host.endsWith(`.${allowed}`),
   );
 };
@@ -93,12 +92,15 @@ const parseHttpUrl = (raw: string): URL | null => {
 };
 
 /** Installs the request rules on a browser context. Call before opening any page. */
-export const guardContext = async (context: BrowserContext): Promise<void> => {
+export const guardContext = async (
+  context: BrowserContext,
+  allowedHosts: readonly string[],
+): Promise<void> => {
   await context.route("**/*", async (route) => {
     const request = route.request();
     const url = parseHttpUrl(request.url());
     if (!url) return route.abort("blockedbyclient");
-    if (request.isNavigationRequest() && !isAllowedPortalHost(url.hostname))
+    if (request.isNavigationRequest() && !isAllowedPortalHost(url.hostname, allowedHosts))
       return route.abort("blockedbyclient");
     if (!(await isPublicHost(url.hostname))) return route.abort("blockedbyclient");
     return route.continue();
@@ -107,7 +109,7 @@ export const guardContext = async (context: BrowserContext): Promise<void> => {
   // WebSockets opened by pages: only to the portal itself.
   await context.routeWebSocket(/.*/, async (ws) => {
     const url = parseHttpUrl(ws.url().replace(/^ws/, "http"));
-    if (url && isAllowedPortalHost(url.hostname) && (await isPublicHost(url.hostname)))
+    if (url && isAllowedPortalHost(url.hostname, allowedHosts) && (await isPublicHost(url.hostname)))
       ws.connectToServer();
     else await ws.close();
   });
