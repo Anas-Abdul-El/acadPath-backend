@@ -186,6 +186,13 @@ model University {
   city        String
   website     String?
   catalogYear String?
+  // Student-portal login page opened by the remote browser (transcript import).
+  portalUrl          String? @db.Text
+  // Domains the remote browser may navigate to, subdomains included. The portal
+  // URL's own host is always allowed.
+  portalAllowedHosts String[] @default([])
+  // When the AI last looked for the portal, so it isn't searched again on every request.
+  portalCheckedAt    DateTime?
 
   majors   Major[]
   students StudentProfile[]

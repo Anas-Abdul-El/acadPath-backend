@@ -56,6 +56,8 @@ const adminUniversitySelect = {
   city: true,
   website: true,
   catalogYear: true,
+  portalUrl: true,
+  portalAllowedHosts: true,
   createdAt: true,
   updatedAt: true,
   sources: {

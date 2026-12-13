@@ -100,6 +100,33 @@ const universityCatalogYear = z
     error: "Use the format 2025–26",
   });
 
+const universityPortalUrl = z
+  .string()
+  .trim()
+  .refine(
+    (value) =>
+      value === "" || z.url({ protocol: /^https$/ }).safeParse(value).success,
+    { error: "Enter the portal's full address starting with https://" },
+  );
+
+// A domain name like "liu.edu.lb": at least two labels, no scheme, port or path.
+const HOSTNAME =
+  /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
+
+const universityPortalAllowedHosts = z
+  .array(
+    z
+      .string()
+      .trim()
+      .toLowerCase()
+      .transform((host) => host.replace(/^\.+/, ""))
+      .refine((host) => HOSTNAME.test(host), {
+        error: "Enter domains only, like liu.edu.lb",
+      }),
+  )
+  .max(10, { error: "Use 10 domains or fewer" })
+  .transform((hosts) => [...new Set(hosts)]);
+
 const optionalText = (schema: z.ZodType<string>) =>
   schema.nullish().transform((value) => value || null);
 
@@ -120,6 +147,8 @@ export const adminUniversitySchema = z.object({
   city: universityCity,
   website: optionalText(universityWebsite),
   catalogYear: optionalText(universityCatalogYear),
+  portalUrl: optionalText(universityPortalUrl),
+  portalAllowedHosts: universityPortalAllowedHosts.default([]),
 });
 
 /** AdminUniversityBody is the validated body. */
@@ -138,6 +167,8 @@ export const adminUniversityUpdateSchema = z
     city: universityCity.exactOptional(),
     website: clearableText(universityWebsite),
     catalogYear: clearableText(universityCatalogYear),
+    portalUrl: clearableText(universityPortalUrl),
+    portalAllowedHosts: universityPortalAllowedHosts.exactOptional(),
   })
   .refine((body) => Object.keys(body).length > 0, {
     error: "Send at least one field to update",

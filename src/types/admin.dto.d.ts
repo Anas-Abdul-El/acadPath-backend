@@ -37,6 +37,10 @@ export interface PageMetaDto {
 }
 
 export interface AdminUniversityDto extends UniversityDto {
+  /** Student-portal login page for transcript import; null = not available. */
+  portalUrl: string | null;
+  /** Extra domains the portal browser may visit (the portal URL's host is always allowed). */
+  portalAllowedHosts: string[];
   createdAt: string;
   updatedAt: string;
   majorCount: number;
