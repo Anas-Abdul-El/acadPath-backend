@@ -1,6 +1,45 @@
-# acadPath-backend
+# AcadPath backend
 
-Express + TypeScript API for AcadPath (Prisma on Neon Postgres).
+The API behind AcadPath, an academic planning platform for university students. Students import
+their transcript, build a semester plan, test what-if scenarios and ask an AI advisor about their
+own record. Admins manage universities, majors and courses.
+
+This is my Computer Science senior project. The web app is in
+[acadPath-frontend](https://github.com/Anas-Abdul-El/acadPath-frontend).
+
+**Stack:** Node.js, Express 5, TypeScript, PostgreSQL (Neon), Prisma, Zod, Playwright, OpenRouter, Jest
+
+## Features
+
+- **Accounts:** email verification, access and refresh tokens, password change and account deletion
+- **Transcript import:** upload a document, or sign in to the university portal through a remote browser
+- **Planning:** generated study plans and what-if scenarios that respect prerequisites and credit limits
+- **AI advisor:** streamed answers, with tools that only read the signed-in student's data
+- **Catalog:** course extraction from university sources, plus admin routes for managing the results
+
+## Design notes
+
+**Refresh tokens.** Every refresh replaces the token, and the database stores only a hash of it.
+Replaying an old token ends the session. The hash is swapped only if it hasn't changed, so two
+requests racing with the same token can't both succeed.
+
+**Remote portal browser.** Students can open their university portal in a headless Chromium that
+runs on the server and streams to their screen. That could let someone browse the server's own
+network (SSRF), so page navigation is limited to the university's domains and requests to private
+addresses are blocked after DNS resolution. Each student gets an isolated browser context.
+
+## Project structure
+
+```
+src/
+  routes/        endpoints and middleware
+  controllers/   HTTP in and out
+  services/      business logic
+  repositories/  database access (Prisma)
+  schemas/       Zod request validation
+  libs/, utils/  shared helpers, portal browser, parsers
+tests/           Jest tests
+```
 
 ## Local setup
 
@@ -16,6 +55,14 @@ and the server log shows `Executable doesn't exist at …/ms-playwright/…`. On
 then fails on missing system libraries, run `pnpm exec playwright install-deps chromium`.
 
 The Docker image (used on Render) already includes the matching browser.
+
+## Tests
+
+```sh
+pnpm test
+```
+
+The tests replace the database and mail server with mocks, so they need no setup.
 
 ## Deploying on Render
 
