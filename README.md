@@ -74,3 +74,14 @@ build into the project folder, the only part of the build Render keeps:
 - Build command: `pnpm install --frozen-lockfile && pnpm exec playwright install --only-shell chromium && pnpm run build`
 - Start command: `pnpm run start`
 - Environment: `PLAYWRIGHT_BROWSERS_PATH=0` and `TRUST_PROXY=true`, plus the variables in `.env.example`
+
+### Email on Render
+
+Render's free plan blocks the SMTP ports, so verification emails go through
+[Brevo](https://www.brevo.com)'s HTTPS API there:
+
+1. In Brevo, add and verify the sender address, then create an API key.
+2. In Render, set `BREVO_API_KEY`, and set `MAIL_FROM` to that sender, e.g. `AcadPath <you@example.com>`.
+
+If Brevo answers `unauthorized` about an unknown IP address, allow Render's outbound IPs in
+Brevo's security settings. Without `BREVO_API_KEY` the API uses the `SMTP_*` variables.
