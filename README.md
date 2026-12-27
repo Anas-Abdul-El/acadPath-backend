@@ -59,10 +59,12 @@ The Docker image (used on Render) already includes the matching browser.
 ## Tests
 
 ```sh
+pnpm exec prisma generate   # once per clone, and after schema changes
 pnpm test
+pnpm test:types             # type-checks the tests
 ```
 
-The tests replace the database and mail server with mocks, so they need no setup.
+The tests replace the database, mail server and AI provider with mocks, so they need no `.env`.
 
 ## Deploying on Render
 
