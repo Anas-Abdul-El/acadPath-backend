@@ -1,15 +1,16 @@
 import request from "supertest";
-import type { Mail } from "../../src/libs/mailer.js";
-import { createFakeAuthRepo } from "../helpers/fake-auth-repo.js";
-import { mockModule } from "../helpers/mock-module.js";
+import app from "../../src/index.js";
+import { sendMail as realSendMail } from "../../src/libs/mailer.js";
+import { fakeDb as db } from "../helpers/fake-auth-repo.js";
 
-const db = createFakeAuthRepo();
-const sendMail = import.meta.jest.fn<Promise<void>, [Mail]>();
+jest.mock("../../src/libs/prisma", () => ({ prisma: {} }));
+jest.mock("../../src/libs/mailer", () => ({ sendMail: jest.fn() }));
+jest.mock("../../src/repositories/index", () => ({
+  __esModule: true,
+  default: jest.requireActual("../helpers/fake-auth-repo").fakeDb.repo,
+}));
 
-mockModule("libs/prisma.js", { prisma: {} });
-mockModule("repositories/index.js", { default: db.repo });
-mockModule("libs/mailer.js", { sendMail });
-const { default: app } = await import("../../src/index.js");
+const sendMail = jest.mocked(realSendMail);
 
 const student = { name: "Maya Chen", email: "maya@example.edu", password: "password1" };
 

@@ -4,16 +4,14 @@ import type { Config } from "jest";
 // @swc/jest only strips types, so run `tsc --noEmit` for type checking.
 const config: Config = {
   testEnvironment: "node",
-  // Run the tests as real ES modules, like the app: the generated Prisma client uses import.meta.
-  extensionsToTreatAsEsm: [".ts"],
-  // Fake environment variables, so tests never use the real database, storage, SMTP or AI keys.
-  setupFiles: ["<rootDir>/tests/helpers/env.ts"],
   modulePathIgnorePatterns: ["<rootDir>/.claude/", "<rootDir>/dist/"],
   transform: {
     "^.+\\.ts$": "@swc/jest",
   },
   // Source files import siblings as "./file.js" (ESM style); point Jest at the .ts file.
   moduleNameMapper: {
+    // The generated client uses import.meta, which Jest's CommonJS mode can't run.
+    "/generated/prisma/client(\\.js)?$": "<rootDir>/tests/helpers/prisma-client.ts",
     "^(\\.{1,2}/.*)\\.js$": "$1",
   },
   moduleFileExtensions: ["ts", "js"],

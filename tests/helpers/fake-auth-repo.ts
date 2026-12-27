@@ -5,7 +5,7 @@ type UserRow = NonNullable<Awaited<ReturnType<typeof authRepo.getUserByEmail>>>;
 type SessionRow = NonNullable<Awaited<ReturnType<typeof authRepo.getSessionById>>>;
 
 /** An in-memory stand-in for auth.repo.ts, so the whole auth flow runs without a database. */
-export const createFakeAuthRepo = () => {
+const createFakeAuthRepo = () => {
   const users = new Map<string, UserRow>();
   const pending = new Map<string, PendingRow>();
   const sessions = new Map<string, SessionRow>();
@@ -92,3 +92,6 @@ export const createFakeAuthRepo = () => {
   const clear = () => [users, pending, sessions].forEach((table) => table.clear());
   return { repo, users, pending, sessions, clear };
 };
+
+/** One shared instance: jest.mock() hands its repo to the app, and the test inspects its tables. */
+export const fakeDb = createFakeAuthRepo();

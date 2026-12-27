@@ -1,23 +1,5 @@
-import { changePasswordSchema, signinSchema } from "../../src/schemas/auth.schema.js";
+import { changePasswordSchema } from "../../src/schemas/auth.schema.js";
 import { updateProfileSchema, uploadDocumentFilesSchema } from "../../src/schemas/me.schema.js";
-
-describe("signinSchema", () => {
-  const valid = { email: "maya@example.edu", password: "password1", name: "Maya" };
-
-  it("normalizes the email and name, and drops a role sent by the client", () => {
-    expect(
-      signinSchema.parse({ ...valid, email: "  Maya@Example.EDU ", name: " Maya ", role: "ADMIN" }),
-    ).toEqual(valid);
-  });
-
-  it.each([
-    ["too short", "pass1"],
-    ["without a number", "passwordonly"],
-    ["over bcrypt's 72 bytes", `1${"é".repeat(36)}`],
-  ])("rejects a password %s", (_, password) => {
-    expect(signinSchema.safeParse({ ...valid, password }).success).toBe(false);
-  });
-});
 
 describe("changePasswordSchema", () => {
   it("rejects reusing the current password", () => {

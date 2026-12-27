@@ -1,12 +1,13 @@
 import { z } from "zod";
-import { mockModule } from "../helpers/mock-module.js";
-
-const { parseAiJson } = await import("../../src/libs/model.js");
+import { aiMessage as realAiMessage } from "../../src/libs/model.js";
+import { askAiForJson } from "../../src/services/shared/ai.js";
 
 // Only the network call is replaced; no test ever reaches a real AI provider.
-const aiMessage = import.meta.jest.fn<Promise<string | null>, unknown[]>();
-mockModule("libs/model.js", { aiMessage, parseAiJson });
-const { askAiForJson } = await import("../../src/services/shared/ai.js");
+jest.mock("../../src/libs/model", () => ({
+  ...jest.requireActual("../../src/libs/model"),
+  aiMessage: jest.fn(),
+}));
+const aiMessage = jest.mocked(realAiMessage);
 
 const schema = z.object({ code: z.string(), credits: z.number() });
 const ask = () => askAiForJson("prompt", {}, schema, "AI returned invalid data");

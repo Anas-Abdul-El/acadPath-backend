@@ -1,36 +1,48 @@
 import request from "supertest";
-import { mockModule } from "../helpers/mock-module.js";
+import app from "../../src/index.js";
+import { prisma as realPrisma } from "../../src/libs/prisma.js";
+import { generateToken } from "../../src/utils/token.js";
 
-const { fn } = import.meta.jest;
-
-// One planned course, owned by user "maya". findFirst applies the same ownership filter
-// the real query sends to Postgres, so dropping that filter from the query fails the test.
 const PLAN_COURSE_ID = "5f0c3a52-6c52-4f3e-9f3f-0d8a5a1f7c11";
-type OwnedWhere = { id: string; semester?: { studyPlan?: { student?: { userId?: string } } } };
 
-const prisma = {
-  user: { findUnique: fn<Promise<unknown>, unknown[]>() },
-  studyPlanCourse: {
-    findFirst: fn(async ({ where }: { where: OwnedWhere }) => {
-      const userId = where.semester?.studyPlan?.student?.userId;
-      const isOwner = userId === undefined || userId === "maya";
-      return where.id === PLAN_COURSE_ID && isOwner ? { id: where.id } : null;
-    }),
-    update: fn(async ({ where, data }: { where: { id: string }; data: { status: string } }) => ({
-      id: where.id,
-      status: data.status,
-      course: { id: "c1", code: "CS101", name: "Intro", credits: 3, requisites: [] },
-    })),
+jest.mock("../../src/libs/prisma", () => ({
+  prisma: {
+    user: { findUnique: jest.fn() },
+    studyPlanCourse: { findFirst: jest.fn(), update: jest.fn() },
   },
+}));
+
+type OwnedWhere = { id: string; semester?: { studyPlan?: { student?: { userId?: string } } } };
+type UpdateArgs = { where: { id: string }; data: { status: string } };
+
+// The mocked client, typed with only what these tests use.
+const prisma = realPrisma as unknown as {
+  user: { findUnique: jest.Mock<Promise<unknown>> };
+  studyPlanCourse: {
+    findFirst: jest.Mock<Promise<unknown>, [{ where: OwnedWhere }]>;
+    update: jest.Mock<Promise<unknown>, [UpdateArgs]>;
+  };
 };
-mockModule("libs/prisma.js", { prisma });
-const { default: app } = await import("../../src/index.js");
-const { generateToken } = await import("../../src/utils/token.js");
 
 const as = (id: string, role: "STUDENT" | "ADMIN" = "STUDENT") =>
   `Bearer ${generateToken({ sub: id, role }, "access")}`;
 
-beforeEach(() => void import.meta.jest.clearAllMocks());
+beforeEach(() => {
+  jest.resetAllMocks();
+
+  // One planned course, owned by user "maya". findFirst applies the same ownership filter the
+  // real query sends to Postgres, so dropping that filter from the query fails the test.
+  prisma.studyPlanCourse.findFirst.mockImplementation(async ({ where }) => {
+    const userId = where.semester?.studyPlan?.student?.userId;
+    const isOwner = userId === undefined || userId === "maya";
+    return where.id === PLAN_COURSE_ID && isOwner ? { id: where.id } : null;
+  });
+  prisma.studyPlanCourse.update.mockImplementation(async ({ where, data }) => ({
+    id: where.id,
+    status: data.status,
+    course: { id: "c1", code: "CS101", name: "Intro", credits: 3, requisites: [] },
+  }));
+});
 
 describe("authentication", () => {
   it.each([
