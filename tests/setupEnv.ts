@@ -14,6 +14,7 @@ Object.assign(process.env, {
   AWS_REGION: "test",
   OPENROUTER_KEY: "test",
   GEMINI_API_KEY: "test",
+  BREVO_API_KEY: "",
   SMTP_HOST: "",
   SMTP_USER: "",
   SMTP_PASS: "",

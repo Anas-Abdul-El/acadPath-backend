@@ -29,7 +29,11 @@ services:
         generateValue: true
       - key: REFRESH_TOKEN_SECRET
         generateValue: true
-      # Outgoing email for verification links (required: the server won't start without them).
+      # Outgoing email for verification links (the server won't start without it). The free
+      # plan blocks the SMTP ports, so set BREVO_API_KEY and MAIL_FROM, and leave SMTP_* empty.
+      # On a service that already exists, add the key under Environment in the dashboard.
+      - key: BREVO_API_KEY
+        sync: false
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
