@@ -13,7 +13,8 @@ const config: Config = {
   },
   moduleFileExtensions: ["ts", "js"],
   testMatch: ["**/__tests__/**/*.test.ts", "**/*.test.ts"],
-  passWithNoTests: true,
+  // Sets the environment variables that config modules validate at import time.
+  setupFiles: ["<rootDir>/tests/setupEnv.ts"],
 };
 
 export default config;
